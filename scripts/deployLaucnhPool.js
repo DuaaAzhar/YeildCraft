@@ -4,7 +4,7 @@ const hre = require("hardhat");
 async function main() {
 
   const LaunchPool = await hre.ethers.getContractFactory("LaunchPool");
-  const launchPool = await LaunchPool.deploy()//({gasLimit:5000000});
+  const launchPool = await LaunchPool.deploy("0xaCA8b69A511c5a51440881CcAE1b836bd0537F22")
 
   // await nft.deployed();
 
