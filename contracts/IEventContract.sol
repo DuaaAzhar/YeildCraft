@@ -23,6 +23,14 @@ interface IEventContract {
         uint256 stakeTime
     ) external;
 
+    function adminStake(
+        address admin,
+        address user,
+        address currency,
+        uint256 amount,
+        uint256 stakeTime
+    ) external;
+
     // Function to emit the Unstaked event
     function unstake(
         address user,
@@ -36,8 +44,8 @@ interface IEventContract {
 
     function eventContractUpdated(address eventContract) external;
 
-    // Function to emit the EtherUnstaked event
-    function unstakeEther(
+    // Function to emit the NativeUnstaked event
+    function unstakeNative(
         address user,
         uint256 amount,
         uint256 unstakeTime

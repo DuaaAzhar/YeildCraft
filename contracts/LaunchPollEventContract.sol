@@ -37,6 +37,16 @@ contract LaunchPollEventContract is Ownable {
         uint256 unstakeTime
     );
 
+    // Event to log when a user unstakes
+    event AdminStaked(
+        address indexed byContract,
+        address admin,
+        address indexed user,
+        address indexed currency,
+        uint256 amount,
+        uint256 stakeTime
+    );
+
     // Event to log when currency state is changed
     event CurrencyStateChanged(
         address indexed byContract,
@@ -44,8 +54,8 @@ contract LaunchPollEventContract is Ownable {
         bool indexed isActive
     );
 
-    // Event to log when a user unstakes Ether
-    event EtherUnstaked(
+    // Event to log when a user unstakes Native
+    event NativeUnstaked(
         address indexed byContract,
         address indexed user,
         uint256 amount,
@@ -151,6 +161,16 @@ contract LaunchPollEventContract is Ownable {
     ) external onlyWhitelisted {
         emit Staked(msg.sender, user, currency, amount, stakeTime);
     }
+    // Function to emit the Staked event
+    function adminStake(
+        address admin,
+        address user,
+        address currency,
+        uint256 amount,
+        uint256 stakeTime
+    ) external onlyWhitelisted {
+        emit AdminStaked(msg.sender,admin, user, currency, amount, stakeTime);
+    }
 
     // Function to emit the Unstaked event
     function unstake(
@@ -170,13 +190,13 @@ contract LaunchPollEventContract is Ownable {
         emit CurrencyStateChanged(msg.sender, currency, isActive);
     }
 
-    // Function to emit the EtherUnstaked event
-    function unstakeEther(
+    // Function to emit the NativeUnstaked event
+    function ununstakeNative(
         address user,
         uint256 amount,
         uint256 unstakeTime
     ) external onlyWhitelisted {
-        emit EtherUnstaked(msg.sender, user, amount,unstakeTime);
+        emit NativeUnstaked(msg.sender, user, amount,unstakeTime);
     }
 
     // Function to emit the PenaltyApplied event

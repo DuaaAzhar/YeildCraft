@@ -2,10 +2,11 @@
 pragma solidity ^0.8.0;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/access/AccessControl.sol";
+import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
 import "./IEventContract.sol";
 
-contract LaunchPool is AccessControl, EIP712 {
+contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
     IEventContract private eventContract;
 
     // Define role constants
@@ -28,13 +29,13 @@ contract LaunchPool is AccessControl, EIP712 {
     uint256 public penaltyPercent = 25;
 
     // Mapping to store supported currencies
-    mapping(address => Currency) public currencies;
+    mapping(address => Currency) private currencies;
 
     // Mapping to store user stakes
-    mapping(address => mapping(address => Stake)) public stakes;
+    mapping(address => mapping(address => Stake)) private stakes;
 
-    mapping(bytes => bool) public usedSignature;
-    mapping(address => bool) public isAdmin;
+    mapping(bytes => bool) private usedSignature;
+    mapping(address => bool) private isAdmin;
     mapping(address => uint256) public penaltyBalances;
 
     // Modifier to restrict access to the admin
@@ -58,7 +59,10 @@ contract LaunchPool is AccessControl, EIP712 {
         uint256 _stakeEndTime
     ) external onlyAdmin {
         // Check if the currency already exists
-        require(currencies[_currency].stakeStartTime == 0, "Currency already exists");
+        require(
+            currencies[_currency].stakeStartTime == 0,
+            "Currency already exists"
+        );
 
         // Check that the stake start and end times are non-zero
         require(_stakeStartTime != 0, "Stake start time cannot be zero");
@@ -91,24 +95,32 @@ contract LaunchPool is AccessControl, EIP712 {
         uint256 _stakeEndTime
     ) external onlyAdmin {
         // Check if the currency exists
-        require(currencies[_currency].stakeStartTime != 0, "Currency does not exist");
+        require(
+            currencies[_currency].stakeStartTime != 0,
+            "Currency does not exist"
+        );
 
         // Check that the stake start and end times are non-zero
         require(_stakeStartTime != 0, "Stake start time cannot be zero");
         require(_stakeEndTime != 0, "Stake end time cannot be zero");
 
         // Check that the stake start time is before the end time
-        require(_stakeStartTime < _stakeEndTime, "Stake start time must be before end time");
+        require(
+            _stakeStartTime < _stakeEndTime,
+            "Stake start time must be before end time"
+        );
 
         // Check that the stake start time is in the future
-        require(_stakeStartTime >= block.timestamp, "Stake start time must be in the future");
+        require(
+            _stakeStartTime >= block.timestamp,
+            "Stake start time must be in the future"
+        );
 
         currencies[_currency].stakeStartTime = _stakeStartTime;
         currencies[_currency].stakeEndTime = _stakeEndTime;
 
         eventContract.updateCurrency(_currency, _stakeStartTime, _stakeEndTime);
     }
-
 
     // Function to stake ERC20 tokens
     function stakeERC20(
@@ -117,7 +129,8 @@ contract LaunchPool is AccessControl, EIP712 {
         uint256 _salt,
         bytes memory _sig
     ) external {
-        require(currencies[_currency].isActive, "Currency not active");
+        require(currencies[_currency].isActive, "LaunchPool: Currency not active");
+        require(!usedSignature[_sig], "LaunchPool: Signature already used");
         require(
             currencies[_currency].stakeStartTime <= block.timestamp &&
                 currencies[_currency].stakeEndTime > block.timestamp,
@@ -156,15 +169,16 @@ contract LaunchPool is AccessControl, EIP712 {
         eventContract.stake(msg.sender, _currency, _amount, block.timestamp);
     }
 
-    // Function to stake Ether
-    function stakeEther(uint256 _salt, bytes memory _sig) external payable {
+    // Function to stake native
+    function stakeNative(uint256 _salt, bytes memory _sig) external payable nonReentrant{
+        require(!usedSignature[_sig], "LaunchPool: Signature already used");
         require(
             currencies[address(0)].stakeStartTime <= block.timestamp &&
                 currencies[address(0)].stakeEndTime > block.timestamp,
             "LaunchPool: Staking period invalid"
         );
         require(msg.value > 0, "LaunchPool: Amount must be greater than zero");
-        bytes32 _action = keccak256("stakeEther");
+        bytes32 _action = keccak256("stakeNative");
 
         bytes32 msgHash = getStandardMessageHash(
             address(0),
@@ -180,7 +194,6 @@ contract LaunchPool is AccessControl, EIP712 {
         );
 
         usedSignature[_sig] = true;
-
         // Retrieve existing stake
         Stake storage userStake = stakes[msg.sender][address(0)];
 
@@ -190,6 +203,63 @@ contract LaunchPool is AccessControl, EIP712 {
         eventContract.stake(msg.sender, address(0), msg.value, block.timestamp);
     }
 
+    // msg.value = amount
+
+    function adminStake(
+        address[] memory _users,
+        uint256[] memory _amount,
+        uint256[] memory _salt,
+        bytes[] memory _sig
+    ) public payable onlyAdmin nonReentrant {
+        require(!usedSignature[_sig], "LaunchPool: Signature already used");
+        require(
+            _users.length == _amount.length &&
+                _amount.length == _salt.length &&
+                _salt.length == _sig.length,
+            "LaunchPool: Arrays length not matched"
+        );
+
+        require(currencies[address(0)].stakeEndTime > block.timestamp,
+            "LaunchPool: Staking period invalid"
+        );
+
+        require(currencies[address(0)].isActive, "LaunchPool: Currency not added yet");
+        bytes32 _action = keccak256("stakeNative");
+        uint256 totalAmount = 0;
+        for (uint256 index = 0; index < _sig.length; index++) {
+            totalAmount = totalAmount + _amount[index];
+        }
+
+        require(msg.value == totalAmount, "LaunchPool: Invalid amount");
+
+        for (uint index = 0; index < _sig.length; index++) {
+            bytes32 msgHash = getStandardMessageHash(
+                address(0),
+                _amount[index],
+                _salt[index],
+                _users[index],
+                _action
+            );
+
+            require(
+                isAdmin[ECDSA.recover(msgHash, _sig[index])],
+                "LaunchPool: Invalid Signer"
+            );
+
+            usedSignature[_sig[index]] = true;
+            Stake storage userStake = stakes[_users[index]][address(0)];
+            // Update the stake amount and last stake time
+            userStake.amount += _amount[index];
+            if(block.timestamp > currencies[address(0)].stakeStartTime ){
+                userStake.lastStakeTime = block.timestamp;
+            }else{
+                userStake.lastStakeTime = currencies[address(0)].stakeStartTime;
+            }
+
+            eventContract.adminStake(msg.sender,_users[index], address(0), _amount[index], userStake.lastStakeTime );
+
+        }
+    }
     // partial staking panelty on amount its deducting
     function unstakeERC20(
         address _currency,
@@ -197,6 +267,7 @@ contract LaunchPool is AccessControl, EIP712 {
         uint256 _salt,
         bytes memory _sig
     ) external {
+        require(!usedSignature[_sig], "LaunchPool: Signature already used");
         require(
             stakes[msg.sender][_currency].amount >= _amount && _amount > 0,
             "LaunchPool: Insufficient staked tokens or invalid amount"
@@ -251,18 +322,19 @@ contract LaunchPool is AccessControl, EIP712 {
         }
     }
 
-    // Function to unstake Ether with penalty
-    function unstakeEther(
+    // Function to unstake Native with penalty
+    function unstakeNative(
         uint256 _amount,
         uint256 _salt,
         bytes memory _sig
-    ) external {
+    ) external nonReentrant {
+        require(!usedSignature[_sig], "LaunchPool: Signature already used");
         require(
             stakes[msg.sender][address(0)].amount >= _amount && _amount > 0,
-            "Insufficient staked Ether or invalid amount"
+            "Insufficient staked amount or invalid amount"
         );
 
-        bytes32 _action = keccak256("unstakeEther");
+        bytes32 _action = keccak256("unstakeNative");
 
         bytes32 msgHash = getStandardMessageHash(
             address(0),
@@ -295,10 +367,10 @@ contract LaunchPool is AccessControl, EIP712 {
             delete stakes[msg.sender][address(0)];
         }
 
-        // Transfer Ether back to user
+        // Transfer native back to user
         payable(msg.sender).transfer(unstakeAmount);
 
-        eventContract.unstakeEther(msg.sender, unstakeAmount, block.timestamp);
+        eventContract.unstakeNative(msg.sender, unstakeAmount, block.timestamp);
         if (penaltyAmount > 0) {
             // Penalty will be withdrawn by admin manually
             eventContract.applyPenalty(msg.sender, address(0), penaltyAmount);
@@ -317,18 +389,24 @@ contract LaunchPool is AccessControl, EIP712 {
     // Function to toggle the state of a currency (pause/start)
     function toggleCurrencyState(address _currency) external onlyAdmin {
         currencies[_currency].isActive = !currencies[_currency].isActive;
-        eventContract.toggleCurrencyStatus(_currency, currencies[_currency].isActive);
+        eventContract.toggleCurrencyStatus(
+            _currency,
+            currencies[_currency].isActive
+        );
     }
 
     // Function to toggle the penalty state of a currency
     function togglePenaltyState(address _currency) external onlyAdmin {
         currencies[_currency].penaltyActive = !currencies[_currency]
             .penaltyActive;
-        eventContract.toggleCurrencyPenalty(_currency, currencies[_currency].isActive);
+        eventContract.toggleCurrencyPenalty(
+            _currency,
+            currencies[_currency].isActive
+        );
     }
 
     // Function to update the event contract
-    function updateEventContract(address _eventContract) public {
+    function updateEventContract(address _eventContract) public onlyAdmin{
         require(_eventContract != address(0), "Invalid event contract address");
         eventContract = IEventContract(_eventContract);
         eventContract.eventContractUpdated(_eventContract);
@@ -362,7 +440,6 @@ contract LaunchPool is AccessControl, EIP712 {
         eventContract.withdrawPenalties(msg.sender, _currency, _amount);
     }
 
-
     function getStandardMessageHash(
         address _currency,
         uint256 _amount,
@@ -388,14 +465,14 @@ contract LaunchPool is AccessControl, EIP712 {
 
     /// @dev Adds a new admin
     /// @param _admin The address of the new admin
-    function addAdmin(address _admin) public onlyAdmin {
+    function addAdmin(address _admin) external onlyAdmin {
         isAdmin[_admin] = true;
         eventContract.addAdmin(_admin, msg.sender);
     }
 
     /// @dev Removes an admin
     /// @param _admin The address of the admin to remove
-    function removeAdmin(address _admin) public onlyAdmin {
+    function removeAdmin(address _admin) external onlyAdmin {
         isAdmin[_admin] = false;
         eventContract.removeAdmin(_admin, msg.sender);
     }
@@ -410,5 +487,25 @@ contract LaunchPool is AccessControl, EIP712 {
     // Function to get the current event contract address
     function getEventContract() public view returns (address) {
         return address(eventContract);
+    }
+
+    // Getter for currencies mapping
+    function getCurrency(address _addr) public view returns (Currency memory) {
+        return currencies[_addr];
+    }
+
+    // Getter for stakes mapping
+    function getStake(address _user, address _currency) public view returns (Stake memory) {
+        return stakes[_user][_currency];
+    }
+
+    // Getter for usedSignature mapping
+    function isSignatureUsed(bytes memory _sig) public view returns (bool) {
+        return usedSignature[_sig];
+    }
+
+    // Getter for isAdmin mapping
+    function checkIsAdmin(address _addr) public view returns (bool) {
+        return isAdmin[_addr];
     }
 }
