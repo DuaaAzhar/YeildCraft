@@ -11,6 +11,10 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
 
     // Define role constants
     bytes32 public constant ADMIN_ROLE = keccak256("ADMIN_ROLE");
+    bytes32 public constant ACTION_STAKE_NATIVE = keccak256("stakeNative");
+    bytes32 public constant ACTION_UNSTAKE_NATIVE = keccak256("unstakeNative");
+    bytes32 public constant ACTION_STAKE_ERC20 = keccak256("stakeERC20");
+    bytes32 public constant ACTION_UNSTAKE_ERC20 = keccak256("unstakeERC20");
     using ECDSA for bytes32;
     // Struct to represent each currency
     struct Currency {
@@ -141,13 +145,12 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
             currencies[_currency].stakeStartTime != 0,
             "LaunchPool: Currency not supported"
         );
-        bytes32 _action = keccak256("stakeERC20");
         bytes32 msgHash = getStandardMessageHash(
             _currency,
             _amount,
             _salt,
             msg.sender,
-            _action
+            ACTION_STAKE_ERC20
         );
 
         require(
@@ -178,14 +181,13 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
             "LaunchPool: Staking period invalid"
         );
         require(msg.value > 0, "LaunchPool: Amount must be greater than zero");
-        bytes32 _action = keccak256("stakeNative");
 
         bytes32 msgHash = getStandardMessageHash(
             address(0),
             msg.value,
             _salt,
             msg.sender,
-            _action
+            ACTION_STAKE_NATIVE
         );
 
         require(
@@ -210,7 +212,7 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
         uint256[] memory _amount,
         uint256[] memory _salt,
         bytes[] memory _sig
-    ) public payable onlyAdmin nonReentrant {
+    ) external payable onlyAdmin nonReentrant {
         require(
             _users.length == _amount.length &&
                 _amount.length == _salt.length &&
@@ -222,8 +224,7 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
             "LaunchPool: Staking period invalid"
         );
 
-        require(currencies[address(0)].isActive, "LaunchPool: Currency not added yet");
-        bytes32 _action = keccak256("stakeNative");
+        require(currencies[address(0)].isActive, "LaunchPool: Currency is not active");
         uint256 totalAmount = 0;
         for (uint256 index = 0; index < _sig.length; index++) {
             require(!usedSignature[_sig[index]], "LaunchPool: Signature already used");
@@ -238,7 +239,7 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
                 _amount[index],
                 _salt[index],
                 _users[index],
-                _action
+                ACTION_STAKE_NATIVE
             );
 
             require(
@@ -273,13 +274,12 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
             "LaunchPool: Insufficient staked tokens or invalid amount"
         );
 
-        bytes32 _action = keccak256("unstakeERC20");
         bytes32 msgHash = getStandardMessageHash(
             _currency,
             _amount,
             _salt,
             msg.sender,
-            _action
+            ACTION_UNSTAKE_ERC20
         );
 
         require(
@@ -334,14 +334,12 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
             "Insufficient staked amount or invalid amount"
         );
 
-        bytes32 _action = keccak256("unstakeNative");
-
         bytes32 msgHash = getStandardMessageHash(
             address(0),
             _amount,
             _salt,
             msg.sender,
-            _action
+            ACTION_UNSTAKE_NATIVE
         );
 
         require(
@@ -406,7 +404,7 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
     }
 
     // Function to update the event contract
-    function updateEventContract(address _eventContract) public onlyAdmin{
+    function updateEventContract(address _eventContract) external onlyAdmin{
         require(_eventContract != address(0), "Invalid event contract address");
         eventContract = IEventContract(_eventContract);
         eventContract.eventContractUpdated(_eventContract);
@@ -466,6 +464,7 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
     /// @dev Adds a new admin
     /// @param _admin The address of the new admin
     function addAdmin(address _admin) external onlyAdmin {
+        require(!isAdmin[_admin], "LaunchPool: Already added as admin");
         isAdmin[_admin] = true;
         eventContract.addAdmin(_admin, msg.sender);
     }
@@ -473,6 +472,7 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
     /// @dev Removes an admin
     /// @param _admin The address of the admin to remove
     function removeAdmin(address _admin) external onlyAdmin {
+        require(isAdmin[_admin], "LaunchPool: Not exists!");
         isAdmin[_admin] = false;
         eventContract.removeAdmin(_admin, msg.sender);
     }

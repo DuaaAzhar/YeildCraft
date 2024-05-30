@@ -3,7 +3,7 @@ pragma solidity ^0.8.0;
 
 import "@openzeppelin/contracts/access/Ownable.sol";
 
-contract LaunchPollEventContract is Ownable {
+contract LaunchPoolEventContract is Ownable {
     mapping(address => bool) private whitelistedPool;
     // Event to log when a new currency is added
     event CurrencyAdded(
