@@ -211,7 +211,6 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
         uint256[] memory _salt,
         bytes[] memory _sig
     ) public payable onlyAdmin nonReentrant {
-        require(!usedSignature[_sig], "LaunchPool: Signature already used");
         require(
             _users.length == _amount.length &&
                 _amount.length == _salt.length &&
@@ -227,6 +226,7 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
         bytes32 _action = keccak256("stakeNative");
         uint256 totalAmount = 0;
         for (uint256 index = 0; index < _sig.length; index++) {
+            require(!usedSignature[_sig[index]], "LaunchPool: Signature already used");
             totalAmount = totalAmount + _amount[index];
         }
 
