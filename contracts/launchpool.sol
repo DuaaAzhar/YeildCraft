@@ -11,10 +11,10 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
 
     // Define role constants
     bytes32 public constant ADMIN_ROLE = keccak256("ADMIN_ROLE");
-    bytes32 public constant ACTION_STAKE_NATIVE = keccak256("stakeNative");
-    bytes32 public constant ACTION_UNSTAKE_NATIVE = keccak256("unstakeNative");
-    bytes32 public constant ACTION_STAKE_ERC20 = keccak256("stakeERC20");
-    bytes32 public constant ACTION_UNSTAKE_ERC20 = keccak256("unstakeERC20");
+    bytes32 public constant ACTION_STAKE_NATIVE = keccak256("STAKE_NATIVE");
+    bytes32 public constant ACTION_UNSTAKE_NATIVE = keccak256("UNSTAKE_NATIVE");
+    bytes32 public constant ACTION_STAKE_ERC20 = keccak256("STAKE_ERC20");
+    bytes32 public constant ACTION_UNSTAKE_ERC20 = keccak256("UNSTAKE_ERC20");
     using ECDSA for bytes32;
     // Struct to represent each currency
     struct Currency {
