@@ -1,6 +1,4 @@
 require("@nomiclabs/hardhat-waffle");
-require('@nomiclabs/hardhat-etherscan');
-require('@openzeppelin/hardhat-upgrades');
 require('dotenv').config();
 require("@nomiclabs/hardhat-ethers");
 
@@ -26,7 +24,7 @@ module.exports = {
       hardhat: {},
       testnet: {
          allowUnlimitedContractSize: true,
-        url: "https://rpca-testnet.vanarchain.com",
+        url: "https:rpc.bimtvi.com",
         accounts: [`0x${process.env.PRIVATE_KEY}`],
         gas: 2100000,
          gasPrice: 8000000000

@@ -378,8 +378,8 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
     // Function to set penalty percentage, only accessible by admin
     function setPenaltyPercent(uint256 _penaltyPercent) external onlyAdmin {
         require(
-            _penaltyPercent <= 1000,
-            "Penalty percentage should be less than or equal to 100%"
+            _penaltyPercent <= 100,
+            "Penalty percentage should be less than or equal to 10%"
         );
         penaltyPercent = _penaltyPercent;
     }
