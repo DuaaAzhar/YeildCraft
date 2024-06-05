@@ -39,6 +39,19 @@ interface IEventContract {
         uint256 unstakeTime
     ) external;
 
+    function depositLiquidity(
+        address admin,
+        address currency,
+        uint256 amount,
+        uint256 depostTime
+    ) external;
+
+    function withdrawLiquidity(
+        address admin,
+        address currency,
+        uint256 amount,
+        uint256 withdrawTime
+    ) external;
     // Function to emit the CurrencyStateChanged event
     function changeCurrencyState(address currency, bool isActive) external;
 
@@ -48,6 +61,7 @@ interface IEventContract {
     function unstakeNative(
         address user,
         uint256 amount,
+        bool isPreStake,
         uint256 unstakeTime
     ) external;
 
@@ -61,7 +75,7 @@ interface IEventContract {
     // Function to emit the CurrencyToggled event
     function toggleCurrencyStatus(address currency, bool isActive) external;
     function toggleCurrencyPenalty(address currency, bool isActive) external;
-    
+
     // Function to emit the AdminAdded event
     function addAdmin(address admin, address updatedBy) external;
 

@@ -36,6 +36,20 @@ contract LaunchPoolEventContract is Ownable {
         uint256 amount,
         uint256 unstakeTime
     );
+    event DepositLiquidity(
+        address indexed byContract,
+        address indexed admin,
+        address indexed currency,
+        uint256 amount,
+        uint256 depositTime
+    );
+    event WithdrawLiquidity(
+        address indexed byContract,
+        address indexed admin,
+        address indexed currency,
+        uint256 amount,
+        uint256 witdrawTime
+    );
 
     // Event to log when a user unstakes
     event AdminStaked(
@@ -59,6 +73,7 @@ contract LaunchPoolEventContract is Ownable {
         address indexed byContract,
         address indexed user,
         uint256 amount,
+        bool isPreStake,
         uint256 unstakeTime
     );
 
@@ -152,6 +167,22 @@ contract LaunchPoolEventContract is Ownable {
         emit CurrencyUpdated(msg.sender, currency, stakeStartTime, stakeEndTime);
     }
 
+    function depositLiquidity(
+        address admin,
+        address currency,
+        uint256 amount,
+        uint256 depostTime
+    ) external onlyWhitelisted {
+        emit DepositLiquidity(msg.sender, admin, currency, amount, depostTime);
+    }
+    function withdrawLiquidity(
+        address admin,
+        address currency,
+        uint256 amount,
+        uint256 withdrawTime
+    ) external onlyWhitelisted {
+        emit WithdrawLiquidity(msg.sender, admin, currency, amount, withdrawTime);
+    }
     // Function to emit the Staked event
     function stake(
         address user,
@@ -194,9 +225,10 @@ contract LaunchPoolEventContract is Ownable {
     function unstakeNative(
         address user,
         uint256 amount,
+        bool isPreStake,
         uint256 unstakeTime
     ) external onlyWhitelisted {
-        emit NativeUnstaked(msg.sender, user, amount,unstakeTime);
+        emit NativeUnstaked(msg.sender, user, amount, isPreStake, unstakeTime);
     }
 
     // Function to emit the PenaltyApplied event

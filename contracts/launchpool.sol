@@ -11,6 +11,10 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
 
     // Define role constants
     bytes32 public constant ADMIN_ROLE = keccak256("ADMIN_ROLE");
+    bytes32 public constant DEPOSIT_ROLE = keccak256("DEPOSIT_ROLE");
+    bytes32 public constant WITHDRAW_ROLE = keccak256("WITHDRAW_ROLE");
+
+    //depositer and withdarwer role + modifier
     bytes32 public constant ACTION_STAKE_NATIVE = keccak256("STAKE_NATIVE");
     bytes32 public constant ACTION_UNSTAKE_NATIVE = keccak256("UNSTAKE_NATIVE");
     bytes32 public constant ACTION_STAKE_ERC20 = keccak256("STAKE_ERC20");
@@ -20,6 +24,7 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
     struct Currency {
         uint256 stakeStartTime;
         uint256 stakeEndTime;
+        uint256 totalStake;
         bool isActive;
         bool penaltyActive;
     }
@@ -47,6 +52,24 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
         require(
             hasRole(ADMIN_ROLE, msg.sender),
             "Only admin can perform this action"
+        );
+        _;
+    }
+
+    // Modifier to check DEPOSIT_ROLE
+    modifier onlyDepositor() {
+        require(
+            hasRole(DEPOSIT_ROLE, msg.sender),
+            "Caller does not have DEPOSIT_ROLE"
+        );
+        _;
+    }
+
+    // Modifier to check WITHDRAW_ROLE
+    modifier onlyWithdrawer() {
+        require(
+            hasRole(WITHDRAW_ROLE, msg.sender),
+            "Caller does not have WITHDRAW_ROLE"
         );
         _;
     }
@@ -87,6 +110,7 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
         currencies[_currency] = Currency(
             _stakeStartTime,
             _stakeEndTime,
+            0,
             true,
             false
         );
@@ -133,7 +157,10 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
         uint256 _salt,
         bytes memory _sig
     ) external {
-        require(currencies[_currency].isActive, "LaunchPool: Currency not active");
+        require(
+            currencies[_currency].isActive,
+            "LaunchPool: Currency not active"
+        );
         require(!usedSignature[_sig], "LaunchPool: Signature already used");
         require(
             currencies[_currency].stakeStartTime <= block.timestamp &&
@@ -169,11 +196,18 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
         // Update the stake amount and last stake time
         userStake.amount += _amount;
         userStake.lastStakeTime = block.timestamp;
+
+        // Update totalStake for the currency
+        currencies[_currency].totalStake += _amount;
+
         eventContract.stake(msg.sender, _currency, _amount, block.timestamp);
     }
 
     // Function to stake native
-    function stakeNative(uint256 _salt, bytes memory _sig) external payable nonReentrant{
+    function stakeNative(
+        uint256 _salt,
+        bytes memory _sig
+    ) external payable nonReentrant {
         require(!usedSignature[_sig], "LaunchPool: Signature already used");
         require(
             currencies[address(0)].stakeStartTime <= block.timestamp &&
@@ -202,6 +236,9 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
         // Update the stake amount and last stake time
         userStake.amount += msg.value;
         userStake.lastStakeTime = block.timestamp;
+
+        // Update totalStake for the native currency
+        currencies[address(0)].totalStake += msg.value;
         eventContract.stake(msg.sender, address(0), msg.value, block.timestamp);
     }
 
@@ -220,14 +257,21 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
             "LaunchPool: Arrays length not matched"
         );
 
-        require(currencies[address(0)].stakeEndTime > block.timestamp,
+        require(
+            currencies[address(0)].stakeEndTime > block.timestamp,
             "LaunchPool: Staking period invalid"
         );
 
-        require(currencies[address(0)].isActive, "LaunchPool: Currency is not active");
+        require(
+            currencies[address(0)].isActive,
+            "LaunchPool: Currency is not active"
+        );
         uint256 totalAmount = 0;
         for (uint256 index = 0; index < _sig.length; index++) {
-            require(!usedSignature[_sig[index]], "LaunchPool: Signature already used");
+            require(
+                !usedSignature[_sig[index]],
+                "LaunchPool: Signature already used"
+            );
             totalAmount = totalAmount + _amount[index];
         }
 
@@ -251,14 +295,22 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
             Stake storage userStake = stakes[_users[index]][address(0)];
             // Update the stake amount and last stake time
             userStake.amount += _amount[index];
-            if(block.timestamp > currencies[address(0)].stakeStartTime ){
+            if (block.timestamp > currencies[address(0)].stakeStartTime) {
                 userStake.lastStakeTime = block.timestamp;
-            }else{
+            } else {
                 userStake.lastStakeTime = currencies[address(0)].stakeStartTime;
             }
 
-            eventContract.adminStake(msg.sender,_users[index], address(0), _amount[index], userStake.lastStakeTime );
+            // Update totalStake for the native currency
+            currencies[address(0)].totalStake += _amount[index];
 
+            eventContract.adminStake(
+                msg.sender,
+                _users[index],
+                address(0),
+                _amount[index],
+                userStake.lastStakeTime
+            );
         }
     }
     // partial staking panelty on amount its deducting
@@ -304,6 +356,9 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
             delete stakes[msg.sender][_currency];
         }
 
+        // Update totalStake for the currency
+        currencies[_currency].totalStake -= _amount;
+
         // Transfer unstaked tokens back to the user
         require(
             IERC20(_currency).transfer(msg.sender, unstakeAmount),
@@ -325,6 +380,7 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
     // Function to unstake Native with penalty
     function unstakeNative(
         uint256 _amount,
+        bool _isPreStake,
         uint256 _salt,
         bytes memory _sig
     ) external nonReentrant {
@@ -368,7 +424,12 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
         // Transfer native back to user
         payable(msg.sender).transfer(unstakeAmount);
 
-        eventContract.unstakeNative(msg.sender, unstakeAmount, block.timestamp);
+        eventContract.unstakeNative(
+            msg.sender,
+            unstakeAmount,
+            _isPreStake,
+            block.timestamp
+        );
         if (penaltyAmount > 0) {
             // Penalty will be withdrawn by admin manually
             eventContract.applyPenalty(msg.sender, address(0), penaltyAmount);
@@ -404,7 +465,7 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
     }
 
     // Function to update the event contract
-    function updateEventContract(address _eventContract) external onlyAdmin{
+    function updateEventContract(address _eventContract) external onlyAdmin {
         require(_eventContract != address(0), "Invalid event contract address");
         eventContract = IEventContract(_eventContract);
         eventContract.eventContractUpdated(_eventContract);
@@ -416,6 +477,7 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
         address _currency,
         uint256 _amount
     ) external onlyAdmin {
+        // balance check
         uint256 totalPenalties = penaltyBalances[_currency];
         require(
             totalPenalties >= _amount && _amount > 0,
@@ -425,9 +487,17 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
         penaltyBalances[_currency] -= _amount;
 
         if (_currency == address(0)) {
-            // Withdraw ETH penalties
+            require(
+                address(this).balance >= _amount,
+                "Insufficient contract Native Currency balance"
+            );
+            // Withdraw Native penalties
             payable(msg.sender).transfer(_amount);
         } else {
+            require(
+                IERC20(_currency).balanceOf(address(this)) >= _amount,
+                "Insufficient contract token balance"
+            );
             // Withdraw ERC20 penalties
             require(
                 IERC20(_currency).transfer(msg.sender, _amount),
@@ -436,6 +506,66 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
         }
 
         eventContract.withdrawPenalties(msg.sender, _currency, _amount);
+    }
+
+    function depositLiquidity(
+        address _currency,
+        uint256 _amount
+    ) external payable onlyDepositor nonReentrant {
+        require(currencies[_currency].isActive, "Currency is not active");
+        require(_amount > 0, "Amount must be greater than zero");
+
+        // Transfer the amount to the contract
+        if (_currency == address(0)) {
+            require(
+                msg.value == _amount,
+                "Incorrect native currency amount sent"
+            );
+        } else {
+            require(
+                IERC20(_currency).transferFrom(
+                    msg.sender,
+                    address(this),
+                    _amount
+                ),
+                "Token transfer failed"
+            );
+        }
+
+        // Emit deposit event
+        eventContract.depositLiquidity(
+            msg.sender,
+            _currency,
+            _amount,
+            block.timestamp
+        );
+    }
+
+    function removeAllLiquidity(
+        address _currency
+    ) external payable onlyWithdrawer nonReentrant {
+        uint256 amount;
+
+        if (_currency == address(0)) {
+            amount = address(this).balance;
+            require(amount > 0, "No native currency to withdraw");
+            payable(msg.sender).transfer(amount);
+        } else {
+            amount = IERC20(_currency).balanceOf(address(this));
+            require(amount > 0, "No tokens to withdraw");
+            require(
+                IERC20(_currency).transfer(msg.sender, amount),
+                "Token transfer failed"
+            );
+        }
+
+        // Emit withdrawal event
+        eventContract.withdrawLiquidity(
+            msg.sender,
+            _currency,
+            amount,
+            block.timestamp
+        );
     }
 
     function getStandardMessageHash(
@@ -495,7 +625,10 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
     }
 
     // Getter for stakes mapping
-    function getStake(address _user, address _currency) public view returns (Stake memory) {
+    function getStake(
+        address _user,
+        address _currency
+    ) public view returns (Stake memory) {
         return stakes[_user][_currency];
     }
 
@@ -507,5 +640,10 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
     // Getter for isAdmin mapping
     function checkIsAdmin(address _addr) public view returns (bool) {
         return isAdmin[_addr];
+    }
+
+    function getTokenBalance(address _token) external view returns (uint256) {
+        IERC20 token = IERC20(_token);
+        return token.balanceOf(address(this));
     }
 }
