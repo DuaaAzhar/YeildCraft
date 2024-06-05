@@ -191,7 +191,7 @@ contract LaunchPoolEventContract is Ownable {
     }
 
     // Function to emit the NativeUnstaked event
-    function ununstakeNative(
+    function unstakeNative(
         address user,
         uint256 amount,
         uint256 unstakeTime
