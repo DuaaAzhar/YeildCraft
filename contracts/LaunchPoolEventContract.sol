@@ -84,6 +84,12 @@ contract LaunchPoolEventContract is Ownable {
         address indexed currency,
         uint256 penaltyAmount
     );
+    // Event to log penalty price set
+    event SetPenalty(
+        address indexed byContract,
+        address indexed user,
+        uint256 penaltyPercent
+    );
 
     // Events to log when a currency is toggled
     event CurrencyStatusToggled(
@@ -238,6 +244,12 @@ contract LaunchPoolEventContract is Ownable {
         uint256 penaltyAmount
     ) external onlyWhitelisted {
         emit PenaltyApplied(msg.sender, user, currency, penaltyAmount);
+    }
+    function setPenaltyPercent(
+        address user,
+        uint256 penaltyPercent
+    ) external onlyWhitelisted {
+        emit SetPenalty(msg.sender, user, penaltyPercent);
     }
 
     // Function to emit the CurrencyStatusToggled event

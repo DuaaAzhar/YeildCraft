@@ -72,6 +72,11 @@ interface IEventContract {
         uint256 penaltyAmount
     ) external;
 
+    function setPenaltyPercent(
+        address user,
+        uint256 penaltyPercent
+    ) external;
+
     // Function to emit the CurrencyToggled event
     function toggleCurrencyStatus(address currency, bool isActive) external;
     function toggleCurrencyPenalty(address currency, bool isActive) external;

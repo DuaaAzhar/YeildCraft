@@ -117,7 +117,7 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
         eventContract.addCurrency(_currency, _stakeStartTime, _stakeEndTime);
     }
 
-    function updateCurrency(
+    function updateCurrencyOld(
         address _currency,
         uint256 _stakeStartTime,
         uint256 _stakeEndTime
@@ -146,6 +146,61 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
 
         currencies[_currency].stakeStartTime = _stakeStartTime;
         currencies[_currency].stakeEndTime = _stakeEndTime;
+
+        eventContract.updateCurrency(_currency, _stakeStartTime, _stakeEndTime);
+    }
+    function updateCurrency(
+        address _currency,
+        uint256 _stakeStartTime,
+        uint256 _stakeEndTime
+    ) external onlyAdmin {
+        // Check if the currency exists
+        require(
+            currencies[_currency].stakeStartTime != 0,
+            "Currency does not exist"
+        );
+
+        // Retrieve the current stake start and end times
+        uint256 currentStakeStartTime = currencies[_currency].stakeStartTime;
+        uint256 currentStakeEndTime = currencies[_currency].stakeEndTime;
+
+        // Check if the stake end time is non-zero
+        require(_stakeEndTime != 0, "Stake end time cannot be zero");
+
+        if (block.timestamp < currentStakeStartTime) {
+            // If stake has not started, both times can be updated
+
+            // Check that the stake start time is non-zero
+            require(_stakeStartTime != 0, "Stake start time cannot be zero");
+
+            // Check that the stake start time is before the end time
+            require(
+                _stakeStartTime < _stakeEndTime,
+                "Stake start time must be before end time"
+            );
+
+            // Check that the stake start time is in the future
+            require(
+                _stakeStartTime >= block.timestamp,
+                "Stake start time must be in the future"
+            );
+
+            currencies[_currency].stakeStartTime = _stakeStartTime;
+            currencies[_currency].stakeEndTime = _stakeEndTime;
+        } else if (block.timestamp < currentStakeEndTime) {
+            // If stake has started but not ended, only end time can be updated
+
+            // Check that the new end time is after the current end time
+            require(
+                _stakeEndTime > currentStakeEndTime,
+                "New stake end time must be after current end time"
+            );
+
+            currencies[_currency].stakeEndTime = _stakeEndTime;
+        } else {
+            // If both times have passed, nothing can be changed
+            revert("Cannot update times after stake has ended");
+        }
 
         eventContract.updateCurrency(_currency, _stakeStartTime, _stakeEndTime);
     }
@@ -208,6 +263,10 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
         uint256 _salt,
         bytes memory _sig
     ) external payable nonReentrant {
+        require(
+            currencies[address(0)].isActive,
+            "LaunchPool: Currency not active"
+        );
         require(!usedSignature[_sig], "LaunchPool: Signature already used");
         require(
             currencies[address(0)].stakeStartTime <= block.timestamp &&
@@ -424,6 +483,9 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
         // Transfer native back to user
         payable(msg.sender).transfer(unstakeAmount);
 
+        // Update totalStake for the currency
+        currencies[address(0)].totalStake -= _amount;
+
         eventContract.unstakeNative(
             msg.sender,
             unstakeAmount,
@@ -443,6 +505,7 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
             "Penalty percentage should be less than or equal to 10%"
         );
         penaltyPercent = _penaltyPercent;
+        eventContract.setPenaltyPercent(msg.sender, _penaltyPercent);
     }
 
     // Function to toggle the state of a currency (pause/start)
