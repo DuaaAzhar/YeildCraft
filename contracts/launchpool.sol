@@ -117,38 +117,6 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
         eventContract.addCurrency(_currency, _stakeStartTime, _stakeEndTime);
     }
 
-    function updateCurrencyOld(
-        address _currency,
-        uint256 _stakeStartTime,
-        uint256 _stakeEndTime
-    ) external onlyAdmin {
-        // Check if the currency exists
-        require(
-            currencies[_currency].stakeStartTime != 0,
-            "Currency does not exist"
-        );
-
-        // Check that the stake start and end times are non-zero
-        require(_stakeStartTime != 0, "Stake start time cannot be zero");
-        require(_stakeEndTime != 0, "Stake end time cannot be zero");
-
-        // Check that the stake start time is before the end time
-        require(
-            _stakeStartTime < _stakeEndTime,
-            "Stake start time must be before end time"
-        );
-
-        // Check that the stake start time is in the future
-        require(
-            _stakeStartTime >= block.timestamp,
-            "Stake start time must be in the future"
-        );
-
-        currencies[_currency].stakeStartTime = _stakeStartTime;
-        currencies[_currency].stakeEndTime = _stakeEndTime;
-
-        eventContract.updateCurrency(_currency, _stakeStartTime, _stakeEndTime);
-    }
     function updateCurrency(
         address _currency,
         uint256 _stakeStartTime,
