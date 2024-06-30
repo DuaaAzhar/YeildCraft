@@ -491,7 +491,7 @@ contract LaunchPool is AccessControl, ReentrancyGuard, EIP712 {
             .penaltyActive;
         eventContract.toggleCurrencyPenalty(
             _currency,
-            currencies[_currency].isActive
+            currencies[_currency].penaltyActive
         );
     }
 
