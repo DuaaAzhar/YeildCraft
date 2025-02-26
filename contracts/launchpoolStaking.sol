@@ -6,14 +6,12 @@ import "@openzeppelin/contracts/access/AccessControl.sol";
 import "./DLP.sol";
 import "./IEventContract.sol";
 
-
 abstract contract IERC20Extented is IERC20 {
     function decimals() public view virtual returns (uint8);
 }
 
 contract LaunchpoolStaking is AccessControl {
     using SafeERC20 for IERC20Extented;
-    
 
     DLP public immutable stakingToken;
     IERC20Extented public immutable rewardToken;
@@ -28,7 +26,7 @@ contract LaunchpoolStaking is AccessControl {
 
     uint256 public totalRewardFunded; // Tracks funded rewards
     bool public rewardsDistributed;
-    
+
     address[] private stakerAddresses;
     uint256 public totalStaked;
     uint256 public lastUpdateTime;
@@ -54,7 +52,10 @@ contract LaunchpoolStaking is AccessControl {
         uint256 _stakeDuration,
         IEventContract _eventContract
     ) {
-        require(_stakingStartTime >= block.timestamp, "Start time must be in future");
+        require(
+            _stakingStartTime >= block.timestamp,
+            "Start time must be in future"
+        );
 
         stakingToken = DLP(_stakingToken);
         rewardToken = IERC20Extented(_rewardToken);
@@ -73,7 +74,10 @@ contract LaunchpoolStaking is AccessControl {
 
     modifier updateReward(address account) {
         rewardPerTokenStored = rewardPerToken();
-        lastUpdateTime = block.timestamp;
+        // Ensure lastUpdateTime is never beyond stakingEndTime
+        lastUpdateTime = block.timestamp > stakingEndTime
+            ? stakingEndTime
+            : block.timestamp;
         if (account != address(0)) {
             stakers[account].rewards = earned(account);
             stakers[account].rewardPerTokenPaid = rewardPerTokenStored;
@@ -82,7 +86,10 @@ contract LaunchpoolStaking is AccessControl {
     }
 
     modifier onlyAdmin() {
-        require(hasRole(ADMIN_ROLE, msg.sender), "Only admin can perform this action");
+        require(
+            hasRole(ADMIN_ROLE, msg.sender),
+            "Only admin can perform this action"
+        );
         _;
     }
 
@@ -96,18 +103,32 @@ contract LaunchpoolStaking is AccessControl {
         if (totalStaked == 0) {
             return rewardPerTokenStored;
         }
+
+        uint256 applicableTime = block.timestamp > stakingEndTime
+            ? stakingEndTime
+            : block.timestamp;
+        uint256 lastApplicableTime = lastUpdateTime > stakingEndTime
+            ? stakingEndTime
+            : lastUpdateTime;
+
         return
             rewardPerTokenStored +
-            (((block.timestamp - lastUpdateTime) * rewardRate) / totalStaked);
+            (((applicableTime - lastApplicableTime) *
+                rewardRate *
+                1e18) / totalStaked);
     }
 
     function earned(address account) public view returns (uint256) {
-        return
-            ((stakers[account].stakedAmount * (rewardPerToken() - stakers[account].rewardPerTokenPaid)) / 1e18) +
-            stakers[account].rewards;
+        uint256 rewardInStakingDecimals = ((stakers[account].stakedAmount *
+            (rewardPerToken() - stakers[account].rewardPerTokenPaid)) /
+            1e18);
+
+        return rewardInStakingDecimals;
     }
 
-    function stake(uint256 amount) external stakingOpen updateReward(msg.sender) {
+    function stake(
+        uint256 amount
+    ) external stakingOpen updateReward(msg.sender) {
         require(amount > 0, "Cannot stake 0");
 
         if (stakers[msg.sender].stakedAmount == 0) {
@@ -118,30 +139,57 @@ contract LaunchpoolStaking is AccessControl {
         stakers[msg.sender].stakedAmount += amount;
         totalStaked += amount;
 
-        eventContract.stake(msg.sender, block.timestamp, amount);
+        eventContract.stake(address(this) ,msg.sender, block.timestamp, amount);
+    }
+
+    function getUserRewardDetails(address account) external view returns (
+        uint256 reward,
+        uint256 timestamp,
+        uint256 timeDifference,
+        uint256 rewardPerSecond,
+        uint256 stakingPercentage
+    ) {
+        reward = getAdjustedReward(account);
+        timestamp = block.timestamp;
+        timeDifference = block.timestamp - lastUpdateTime;
+        rewardPerSecond = rewardRate;
+        stakingPercentage = totalStaked > 0 ? (stakers[account].stakedAmount * 1e18) / totalStaked : 0;
     }
 
     function fundRewards(uint256 amount) external onlyAdmin {
-        require(totalRewardFunded + amount <= rewardPool, "Cannot fund beyond rewardPool");
+        require(
+            totalRewardFunded + amount <= rewardPool,
+            "Cannot fund beyond rewardPool"
+        );
 
-        rewardToken.safeTransferFrom(msg.sender, address(this), amount * rewardTokenDecimals);
+        rewardToken.safeTransferFrom(
+            msg.sender,
+            address(this),
+            amount * rewardTokenDecimals
+        );
         totalRewardFunded += amount;
 
-        eventContract.fundRewards(msg.sender, block.timestamp, amount);
+        eventContract.fundRewards(address(this), msg.sender, block.timestamp, amount);
     }
 
-    function withdrawExcessRewards(address to, uint256 amount) external onlyAdmin {
+    function withdrawExcessRewards(
+        address to
+    ) external onlyAdmin {
         require(to != address(0), "Invalid recipient address");
-        require(amount > 0, "Amount must be greater than zero");
+        require(rewardToken.balanceOf(address(this))>0 ,"No excess rewards");
+        require(rewardsDistributed, "Rewards not distributed yet");
 
-        uint256 excessAmount = rewardToken.balanceOf(address(this)) - (rewardPool - totalRewardFunded);
-        require(amount <= excessAmount, "Cannot withdraw more than excess");
-
-        rewardToken.safeTransfer(to, amount);
-        eventContract.withdrawExcessRewards(msg.sender,to, amount, block.timestamp);
+        rewardToken.safeTransfer(to, rewardToken.balanceOf(address(this)));
+        eventContract.withdrawExcessRewards(
+            address(this), 
+            msg.sender,
+            to,
+            rewardToken.balanceOf(address(this)),
+            block.timestamp
+        );
     }
 
-    function airdropRewards(uint256 batchSize) external onlyAdmin {
+      function airdropRewards(uint256 batchSize) external onlyAdmin {
         require(block.timestamp >= stakingEndTime, "Staking period not yet over");
         require(!rewardsDistributed, "Rewards already distributed");
 
@@ -155,11 +203,11 @@ contract LaunchpoolStaking is AccessControl {
                 uint256 reward = earned(stakerAddress);
 
                 if (reward > 0) {
-                    uint256 adjustedReward = reward * rewardTokenDecimals;
+                    uint256 adjustedReward = getAdjustedReward(stakerAddress);
                     rewardToken.safeTransfer(stakerAddress, adjustedReward);
                     stakers[stakerAddress].rewards = 0;
                     airdropped[stakerAddress] = true;
-                    eventContract.rewardsAirdrop(msg.sender, stakerAddress, adjustedReward, block.timestamp);
+                    eventContract.rewardsAirdrop(address(this), msg.sender, stakerAddress, adjustedReward, block.timestamp);
                 }
                 count++;
             }
@@ -177,13 +225,16 @@ contract LaunchpoolStaking is AccessControl {
 
     function burnStakedTokens() external onlyAdmin {
         require(rewardsDistributed, "Rewards not Airdropped yet");
-        require(block.timestamp >= stakingEndTime, "Staking period not yet over");
+        require(
+            block.timestamp >= stakingEndTime,
+            "Staking period not yet over"
+        );
 
         uint256 amountToBurn = totalStaked;
         totalStaked = 0;
         stakingToken.burn(amountToBurn);
 
-        eventContract.endPoolAndBurn(msg.sender, block.timestamp, amountToBurn);
+        eventContract.endPoolAndBurn(address(this), msg.sender, block.timestamp, amountToBurn);
     }
 
     function getStakers() external view returns (address[] memory) {
@@ -194,8 +245,10 @@ contract LaunchpoolStaking is AccessControl {
         return airdropped[account];
     }
 
-    function getAdjustedReward(address account) external view returns (uint256) {
+    function getAdjustedReward(
+        address account
+    ) public view returns (uint256) {
         uint256 reward = earned(account);
-        return (reward * rewardTokenDecimals);
+        return (reward / 1e18) * rewardTokenDecimals ;
     }
 }

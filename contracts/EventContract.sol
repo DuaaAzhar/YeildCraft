@@ -11,13 +11,13 @@ contract EventContract is Ownable {
     // Mapping to track whitelisted validator contracts
     mapping(address => bool) private whitelistedCallers;
 
-    event Staked(address indexed user, uint256 stakeTime, uint256 amount);
-    event RewardsAirdropped(address indexed Admin, address indexed user, uint256 amount, uint256 timestamp);
-    event PoolEndedAndBurned(address indexed Admin, uint256 indexed timestamp, uint256 burnedAmount);
-    event RewardsFunded(address indexed Admin, uint256 timestamp, uint256 amount);
-    event ExcessRewardsWithdrawn(address indexed Admin, address indexed to, uint256 amount, uint256 timestamp);
-    event CallerWhitelisted(address indexed validator);
-    event RemoveWhitelistedCaller(address indexed validator);
+    event Staked(address indexed fromContract, address indexed user, uint256 stakeTime, uint256 amount);
+    event RewardsAirdropped(address indexed fromContract,address indexed Admin, address indexed user, uint256 amount, uint256 timestamp);
+    event PoolEndedAndBurned(address indexed fromContract, address indexed Admin, uint256 indexed timestamp, uint256 burnedAmount);
+    event RewardsFunded(address indexed fromContract, address indexed Admin, uint256 timestamp, uint256 amount);
+    event ExcessRewardsWithdrawn(address indexed fromContract, address indexed Admin, address indexed to, uint256 amount, uint256 timestamp);
+    event CallerWhitelisted(address indexed callerContract);
+    event RemoveWhitelistedCaller(address indexed callerContract);
 
     modifier onlyWhitelisted() {
         require(whitelistedCallers[msg.sender], "Caller not whitelisted!");
@@ -36,23 +36,23 @@ contract EventContract is Ownable {
         emit RemoveWhitelistedCaller(_address);
     }
 
-    function stake(address user, uint256 amount, uint256 stakeTime) external onlyWhitelisted {
-        emit Staked(user, stakeTime, amount);
+    function stake(address fromContract, address user, uint256 amount, uint256 stakeTime) external onlyWhitelisted {
+        emit Staked(fromContract, user, stakeTime, amount);
     }
 
-    function rewardsAirdrop(address Admin, address user, uint256 amount, uint256 timestamp) external onlyWhitelisted {
-        emit RewardsAirdropped(Admin, user, amount, timestamp);
+    function rewardsAirdrop(address fromContract, address Admin, address user, uint256 amount, uint256 timestamp) external onlyWhitelisted {
+        emit RewardsAirdropped(fromContract, Admin, user, amount, timestamp);
     }
 
-    function endPoolAndBurn(address Admin, uint256 timestamp, uint256 burnedAmount) external onlyWhitelisted {
-        emit PoolEndedAndBurned(Admin, timestamp, burnedAmount);
+    function endPoolAndBurn(address fromContract, address Admin, uint256 timestamp, uint256 burnedAmount) external onlyWhitelisted {
+        emit PoolEndedAndBurned(fromContract, Admin, timestamp, burnedAmount);
     }
 
-    function fundRewards(address Admin, uint256 timestamp, uint256 amount) external onlyWhitelisted {
-        emit RewardsFunded(Admin, timestamp, amount);
+    function fundRewards(address fromContract, address Admin, uint256 timestamp, uint256 amount) external onlyWhitelisted {
+        emit RewardsFunded(fromContract, Admin, timestamp, amount);
     }
 
-    function withdrawExcessRewards(address Admin, address to, uint256 amount, uint256 timestamp) external onlyWhitelisted {
-        emit ExcessRewardsWithdrawn(Admin, to, amount, timestamp);
+    function withdrawExcessRewards(address fromContract, address Admin, address to, uint256 amount, uint256 timestamp) external onlyWhitelisted {
+        emit ExcessRewardsWithdrawn(fromContract, Admin, to, amount, timestamp);
     }
 }
