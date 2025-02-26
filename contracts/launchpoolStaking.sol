@@ -4,24 +4,20 @@ pragma solidity ^0.8.19;
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/access/AccessControl.sol";
 import "./DLP.sol";
+import "./IEventContract.sol";
 
-interface IEventContract {
-    event Staked(address indexed user, uint256 stakeTime, uint256 amount);
-    event RewardsAirdropped(address indexed Admin,address indexed user, uint256 amount, uint256 timestamp);
-    event PoolEndedAndBurned(address indexed Admin, uint256 indexed timestamp, uint256 burnedAmount);
-    event RewardsFunded(address indexed Admin, uint256 timestamp, uint256 amount);
-    event ExcessRewardsWithdrawn(address indexed Admin, address indexed to, uint256 amount, uint256 timestamp);
-}
 
 abstract contract IERC20Extented is IERC20 {
     function decimals() public view virtual returns (uint8);
 }
 
-contract LaunchpoolStaking is AccessControl, IEventContract {
+contract LaunchpoolStaking is AccessControl {
     using SafeERC20 for IERC20Extented;
+    
 
     DLP public immutable stakingToken;
     IERC20Extented public immutable rewardToken;
+    IEventContract private eventContract; // Contract for handling events related to staking.
 
     uint256 public immutable rewardPool;
     uint256 public immutable rewardRate;
@@ -55,12 +51,14 @@ contract LaunchpoolStaking is AccessControl, IEventContract {
         address _rewardToken,
         uint256 _rewardPool,
         uint256 _stakingStartTime,
-        uint256 _stakeDuration
+        uint256 _stakeDuration,
+        IEventContract _eventContract
     ) {
         require(_stakingStartTime >= block.timestamp, "Start time must be in future");
 
         stakingToken = DLP(_stakingToken);
         rewardToken = IERC20Extented(_rewardToken);
+        eventContract = _eventContract;
         rewardPool = _rewardPool;
         stakingDuration = _stakeDuration;
         stakingStartTime = _stakingStartTime;
@@ -120,7 +118,7 @@ contract LaunchpoolStaking is AccessControl, IEventContract {
         stakers[msg.sender].stakedAmount += amount;
         totalStaked += amount;
 
-        emit Staked(msg.sender, block.timestamp, amount);
+        eventContract.stake(msg.sender, block.timestamp, amount);
     }
 
     function fundRewards(uint256 amount) external onlyAdmin {
@@ -129,7 +127,7 @@ contract LaunchpoolStaking is AccessControl, IEventContract {
         rewardToken.safeTransferFrom(msg.sender, address(this), amount * rewardTokenDecimals);
         totalRewardFunded += amount;
 
-        emit RewardsFunded(msg.sender, block.timestamp, amount);
+        eventContract.fundRewards(msg.sender, block.timestamp, amount);
     }
 
     function withdrawExcessRewards(address to, uint256 amount) external onlyAdmin {
@@ -140,7 +138,7 @@ contract LaunchpoolStaking is AccessControl, IEventContract {
         require(amount <= excessAmount, "Cannot withdraw more than excess");
 
         rewardToken.safeTransfer(to, amount);
-        emit ExcessRewardsWithdrawn(msg.sender,to, amount, block.timestamp);
+        eventContract.withdrawExcessRewards(msg.sender,to, amount, block.timestamp);
     }
 
     function airdropRewards(uint256 batchSize) external onlyAdmin {
@@ -161,7 +159,7 @@ contract LaunchpoolStaking is AccessControl, IEventContract {
                     rewardToken.safeTransfer(stakerAddress, adjustedReward);
                     stakers[stakerAddress].rewards = 0;
                     airdropped[stakerAddress] = true;
-                    emit RewardsAirdropped(msg.sender, stakerAddress, adjustedReward, block.timestamp);
+                    eventContract.rewardsAirdrop(msg.sender, stakerAddress, adjustedReward, block.timestamp);
                 }
                 count++;
             }
@@ -185,7 +183,7 @@ contract LaunchpoolStaking is AccessControl, IEventContract {
         totalStaked = 0;
         stakingToken.burn(amountToBurn);
 
-        emit PoolEndedAndBurned(msg.sender, block.timestamp, amountToBurn);
+        eventContract.endPoolAndBurn(msg.sender, block.timestamp, amountToBurn);
     }
 
     function getStakers() external view returns (address[] memory) {
