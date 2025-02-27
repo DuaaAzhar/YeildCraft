@@ -20,8 +20,8 @@ contract LaunchpoolStaking is AccessControl {
     uint256 public immutable rewardPool;
     uint256 public immutable rewardRate;
     uint256 public immutable rewardTokenDecimals;
-    uint256 public immutable stakingStartTime;
-    uint256 public immutable stakingEndTime;
+    uint256 public stakingStartTime;
+    uint256 public stakingEndTime;
     uint256 public immutable stakingDuration;
 
     uint256 public totalRewardFunded; // Tracks funded rewards
@@ -48,25 +48,19 @@ contract LaunchpoolStaking is AccessControl {
         address _stakingToken,
         address _rewardToken,
         uint256 _rewardPool,
-        uint256 _stakingStartTime,
         uint256 _stakeDuration,
         IEventContract _eventContract
     ) {
-        require(
-            _stakingStartTime >= block.timestamp,
-            "Start time must be in future"
-        );
+        
 
         stakingToken = DLP(_stakingToken);
         rewardToken = IERC20Extented(_rewardToken);
         eventContract = _eventContract;
         rewardPool = _rewardPool;
         stakingDuration = _stakeDuration;
-        stakingStartTime = _stakingStartTime;
-        stakingEndTime = stakingStartTime + stakingDuration;
         rewardTokenDecimals = 10 ** rewardToken.decimals();
         rewardRate = (rewardPool * 1e18) / stakingDuration;
-        lastUpdateTime = stakingStartTime;
+       
 
         _grantRole(ADMIN_ROLE, msg.sender);
         _grantRole(DEFAULT_ADMIN_ROLE, msg.sender);
@@ -99,6 +93,15 @@ contract LaunchpoolStaking is AccessControl {
         _;
     }
 
+    function startStaking(uint256 _stakingStartTime) public onlyAdmin {
+        require(_stakingStartTime >= block.timestamp,"Start time must be in future");
+        require(stakingStartTime ==0, "Already set");
+        stakingStartTime = _stakingStartTime;
+        stakingEndTime = stakingStartTime + stakingDuration;
+        lastUpdateTime = stakingStartTime;
+    }
+
+
     function rewardPerToken() public view returns (uint256) {
         if (totalStaked == 0) {
             return rewardPerTokenStored;
@@ -107,22 +110,17 @@ contract LaunchpoolStaking is AccessControl {
         uint256 applicableTime = block.timestamp > stakingEndTime
             ? stakingEndTime
             : block.timestamp;
-        uint256 lastApplicableTime = lastUpdateTime > stakingEndTime
-            ? stakingEndTime
-            : lastUpdateTime;
 
         return
             rewardPerTokenStored +
-            (((applicableTime - lastApplicableTime) *
+            (((applicableTime - lastUpdateTime) *
                 rewardRate *
                 1e18) / totalStaked);
     }
 
     function earned(address account) public view returns (uint256) {
-        uint256 rewardInStakingDecimals = ((stakers[account].stakedAmount *
-            (rewardPerToken() - stakers[account].rewardPerTokenPaid)) /
-            1e18);
-
+        uint256 rewardInStakingDecimals = ((stakers[account].stakedAmount * (rewardPerToken() - stakers[account].rewardPerTokenPaid)) / 1e18) + 
+        stakers[account].rewards;
         return rewardInStakingDecimals;
     }
 

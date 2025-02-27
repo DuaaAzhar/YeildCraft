@@ -3,12 +3,12 @@ const hre = require("hardhat");
 
 async function main() {
 
-  const LaunchPool = await hre.ethers.getContractFactory("LaunchPool");
-  const launchPool = await LaunchPool.deploy("0xaCA8b69A511c5a51440881CcAE1b836bd0537F22")
+  const RewardToken = await hre.ethers.getContractFactory("RewardToken");
+  const rewardToken = await RewardToken.deploy("RewardToken", "RT", 18)
 
   // await nft.deployed();
 
-  console.log("Contract deployed to:", launchPool.address);
+  console.log("Contract deployed to:", rewardToken.address);
 }
 
 // We recommend this pattern to be able to use async/await everywhere
@@ -17,3 +17,6 @@ main().catch((error) => {
   console.error(error);
   process.exitCode = 1;
 });
+
+
+

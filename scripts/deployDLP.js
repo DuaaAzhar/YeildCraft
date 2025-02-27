@@ -3,8 +3,8 @@ const hre = require("hardhat");
 
 async function main() {
 
-  const LaunchPool = await hre.ethers.getContractFactory("PAAL");
-  const launchPool = await LaunchPool.deploy("10000")
+  const LaunchPool = await hre.ethers.getContractFactory("DLP");
+  const launchPool = await LaunchPool.deploy("DLP","DLP")
 
   // await nft.deployed();
 
@@ -19,8 +19,4 @@ main().catch((error) => {
 });
 
 
-// VANRY: 0xA950904c74cC84d329156D1747550fE666A5E663
-// AIT: 0x4A8643781abfD78266dF1B984656178E9f3204e8
-// CXT: 0x249e6150330614F19a4443ca84d1B0C34b9ff430
-// NAI: 0x6da1A6De3a564a521303D04E6Dc1839aab42c4cA
-// PAAL: 0x23bf33015053f8a58C2Ce12F24AB06707Ec2b5B5
+
