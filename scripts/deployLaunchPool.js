@@ -3,12 +3,13 @@ const hre = require("hardhat");
 
 async function main() {
 
-  const LaunchPool = await hre.ethers.getContractFactory("LaunchpoolStaking");
-  const launchPool = await LaunchPool.deploy("0x1615177534c28A840840f2d6E80DB3bF6FC7F266",
-    "0xD0760F55134D668b8e9E81b2963CB382d23e2Ce8",
-    1000000,
+  const LaunchPool = await hre.ethers.getContractFactory("StakingRewards");
+  const launchPool = await LaunchPool.deploy("0x819435E99B0a89ffaf29d4B21345d58B6f7dcCAA",
+    "0x6369724370E5d1285449200C72A8F1e8660cDCe8",
+    "0x2F55E4f25ec8a0aB1c304023d936FCe147B5Ca7C",
+    18,
     86400,
-    "0x5FD89a44194A1164349C728C3B932d0Eb6Aa77c1"
+    1000000
   )
 
 
@@ -24,7 +25,7 @@ main().catch((error) => {
 
 
 
-// DLP= 0x1615177534c28A840840f2d6E80DB3bF6FC7F266
-// Reward Token= 0xD0760F55134D668b8e9E81b2963CB382d23e2Ce8
-// Event Contract = 0x5FD89a44194A1164349C728C3B932d0Eb6Aa77c1
-// LaunchPool contract= 0x26F0d685D953Ff22b141952246E020867932A31b
+// DLP= 0x819435E99B0a89ffaf29d4B21345d58B6f7dcCAA
+// Reward Token= 0x6369724370E5d1285449200C72A8F1e8660cDCe8
+// Event Contract = 0x2F55E4f25ec8a0aB1c304023d936FCe147B5Ca7C
+// LaunchPool contract= 0x7ebAd12D4bab1b461429c6A58550AdA8F6c139Fe

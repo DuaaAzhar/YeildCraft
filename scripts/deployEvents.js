@@ -3,7 +3,7 @@ const hre = require("hardhat");
 
 async function main() {
 
-  const EventContract = await hre.ethers.getContractFactory("LaunchPoolEventContract");
+  const EventContract = await hre.ethers.getContractFactory("EventContract");
   const eventContract = await EventContract.deploy()
 
   // await nft.deployed();
