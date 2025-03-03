@@ -28,7 +28,13 @@ module.exports = {
         accounts: [`0x${process.env.PRIVATE_KEY}`],
         gas: 2100000,
          gasPrice: 8000000000
-      }
+      },
+      vanguard: {
+        url: "https://rpc-vanguard.vanarchain.com",
+        chainId: 78600,
+        accounts: [`0x${process.env.PRIVATE_KEY}`],
+        gas: 5000000
+      },
    },
    etherscan: {
     // Your API key for Etherscan

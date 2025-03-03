@@ -4,11 +4,11 @@ const hre = require("hardhat");
 async function main() {
 
   const LaunchPool = await hre.ethers.getContractFactory("StakingRewards");
-  const launchPool = await LaunchPool.deploy("0x819435E99B0a89ffaf29d4B21345d58B6f7dcCAA",
-    "0x6369724370E5d1285449200C72A8F1e8660cDCe8",
-    "0x2F55E4f25ec8a0aB1c304023d936FCe147B5Ca7C",
+  const launchPool = await LaunchPool.deploy("0x10D701DA7b8CEE3F3E7b7938a665059642533d67",
+    "0x918C4f220C2C1aF429f1376228E2Dc54aD7CA10b",
+    "0xC1a029AB2FFd73133Def78375Afe2c49eFCCF54B",
     18,
-    86400,
+    7776000,
     1000000
   )
 
@@ -25,7 +25,40 @@ main().catch((error) => {
 
 
 
-// DLP= 0x819435E99B0a89ffaf29d4B21345d58B6f7dcCAA
-// Reward Token= 0x6369724370E5d1285449200C72A8F1e8660cDCe8
-// Event Contract = 0x2F55E4f25ec8a0aB1c304023d936FCe147B5Ca7C
-// LaunchPool contract= 0x7ebAd12D4bab1b461429c6A58550AdA8F6c139Fe
+
+// for QA on vanguard 
+
+// Staking duration = 1 day
+
+// DLP= 0x3e255571f2Cb15Bf848A8cE5a962926bFb624352
+// Reward Token= 0x39119156DadF2a23Cd344D7A553a4194c1a303D0
+// Event Contract = 0xe98EF84E396Ba394B1e26e98346c5F2FeE2bd30a
+// LaunchPool contract= 0xEC22c90f31113a856961097495CFab4FdC656c72
+
+
+// Staking duration = 30 minutes
+
+// DLP= 0x3e255571f2Cb15Bf848A8cE5a962926bFb624352
+// Reward Token= 0x39119156DadF2a23Cd344D7A553a4194c1a303D0
+// Event Contract = 0xe98EF84E396Ba394B1e26e98346c5F2FeE2bd30a
+// LaunchPool contract= 0x35B8855004B5071a0cD847c3FbF25706AB44B780
+
+
+// For integration on vanguard
+// Staking duration = 3 Months
+
+// DLP= 0x1b51F54B4C210e33908B1a9A86488795e9D6d3B8
+// Reward Token= 0x4847426da8C2d808FC78df9C2CD4fD12f157D79B
+// Event Contract = 0x047368fdA7B1eE7b4eC978F6A88Da08A7833158d
+// LaunchPool contract= 0x227e908C19340F446e93FD4D0c8638101ac9EbAc
+
+
+
+// For integration on Dev
+// Staking duration = 3 Months
+
+// DLP= 0x10D701DA7b8CEE3F3E7b7938a665059642533d67
+// Reward Token= 0x918C4f220C2C1aF429f1376228E2Dc54aD7CA10b
+// Event Contract = 0xC1a029AB2FFd73133Def78375Afe2c49eFCCF54B
+// LaunchPool contract= 0x31a44F4150453003B037B079144019CC54C63530
+
