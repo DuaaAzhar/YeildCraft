@@ -121,6 +121,7 @@ contract StakingRewards is AccessControl {
         _;
     }
 
+  
 
     /**
      * @dev Starts the staking process by setting the staking start time.
@@ -379,6 +380,7 @@ contract StakingRewards is AccessControl {
      /**
      * @dev Returns the reward details of a user, including reward amount, timestamps, and staking percentage.
      * @param account The address of the user.
+     * @return userStake The total staked amount of user.
      * @return reward The total earned reward of the user.
      * @return timestamp The current block timestamp.
      * @return timeDifference The time difference from the last update or staking end.
@@ -391,6 +393,7 @@ contract StakingRewards is AccessControl {
         external
         view
         returns (
+            uint256 userStake,
             uint256 reward,
             uint256 timestamp,
             uint256 timeDifference,
@@ -398,8 +401,9 @@ contract StakingRewards is AccessControl {
             uint256 stakingPercentage
         )
     {
+
+        userStake = totalStaked > 0? stakers[account].stakedAmount: 0;
         reward = earned(account);
-        require(reward >0, "No reward found");
         timestamp = block.timestamp;
         timeDifference = block.timestamp > stakingEndTime
             ? stakingEndTime - lastUpdateTime
