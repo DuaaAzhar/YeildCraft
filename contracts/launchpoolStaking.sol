@@ -121,8 +121,6 @@ contract StakingRewards is AccessControl {
         _;
     }
 
-  
-
     /**
      * @dev Starts the staking process by setting the staking start time.
      * @param _stakingStartTime The timestamp for when staking begins.
@@ -175,16 +173,16 @@ contract StakingRewards is AccessControl {
      * @param amount The amount of rewards to be funded.
      */
     function fundRewards(uint256 amount) external onlyAdmin {
+        require(amount>0, "Invalid Amount");
         require(
-            ((totalRewardFunds + amount) *
-                (10 ** uint256(rewardTokenDecimals))) <= rewardPool,
+            (totalRewardFunds + amount) <= rewardPool,
             "Cannot fund beyond rewardPool"
         );
 
         rewardToken.transferFrom(
             msg.sender,
             address(this),
-            amount * (10 ** uint256(rewardTokenDecimals))
+            amount
         );
         totalRewardFunds += amount;
 
@@ -197,13 +195,13 @@ contract StakingRewards is AccessControl {
     }
 
 
-
     /**
      * @dev Distributes staking rewards via airdrop after the staking period.
      * Processes rewards for a batch of users per call to prevent gas issues.
      * @param batchSize The number of users to process in one transaction.
      */
     function airdropRewards(uint256 batchSize) external onlyAdmin {
+        require(batchSize > 0, "Invalid Batchsize");
         require(
             stakingStartTime!=0 && block.timestamp >= stakingEndTime,
             "Airdrop can only be executed after staking period"
@@ -223,8 +221,7 @@ contract StakingRewards is AccessControl {
 
                 if (reward > 0) {
                     hasReceivedAirdrop[user] = true; // Mark user as rewarded
-                    totalRewardFunds -= (reward /
-                        (10 ** uint256(rewardTokenDecimals)));
+                    totalRewardFunds -= reward;
                     rewardToken.transfer(user, reward);
                     eventContract.rewardsAirdrop(
                         address(this),
@@ -256,7 +253,7 @@ contract StakingRewards is AccessControl {
 
         rewardToken.transfer(
             to,
-            totalRewardFunds * (10 ** uint256(rewardTokenDecimals))
+            totalRewardFunds
         );
 
         eventContract.withdrawExcessRewards(
