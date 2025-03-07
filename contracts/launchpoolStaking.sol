@@ -152,10 +152,11 @@ contract StakingRewards is AccessControl {
             stakingStartTime != 0 && block.timestamp >= stakingStartTime,
             "Staking has not started yet"
         );
+        require(amount >= 1 * (10**18), "Minimum 1 Stake Token required");
         require(block.timestamp < stakingEndTime, "Staking period has ended");
         require(amount > 0, "Cannot stake 0");
 
-        stakingToken.transferFrom(msg.sender, address(this), amount);
+        // stakingToken.transferFrom(msg.sender, address(this), amount);
 
         if (stakers[msg.sender].stakedAmount == 0) {
             stakerList.push(msg.sender); // Add to staker list if first time staking

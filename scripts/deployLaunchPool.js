@@ -4,11 +4,11 @@ const hre = require("hardhat");
 async function main() {
 
   const LaunchPool = await hre.ethers.getContractFactory("StakingRewards");
-  const launchPool = await LaunchPool.deploy("0x10D701DA7b8CEE3F3E7b7938a665059642533d67",
-    "0x918C4f220C2C1aF429f1376228E2Dc54aD7CA10b",
-    "0xC1a029AB2FFd73133Def78375Afe2c49eFCCF54B",
-    18,
-    2592000,
+  const launchPool = await LaunchPool.deploy("0x1b51F54B4C210e33908B1a9A86488795e9D6d3B8",
+    "0x9e300ECf1CCD2742D6828CEE74589069e22FD236",
+    "0x047368fdA7B1eE7b4eC978F6A88Da08A7833158d",
+    6,
+    3600,
     1000000
   )
 
@@ -45,3 +45,13 @@ main().catch((error) => {
 // Event Contract = 0x047368fdA7B1eE7b4eC978F6A88Da08A7833158d
 // LaunchPool contract= 0xf8F31E5E9A8a1631e0E764cdd73aAc88bbfC56Bb
 
+
+
+// For QA on Vanguard
+// Staking duration = 1 Hour
+// Token Decimals = 6
+
+// DLP= 0x1b51F54B4C210e33908B1a9A86488795e9D6d3B8
+// Reward Token= 0x9e300ECf1CCD2742D6828CEE74589069e22FD236
+// Event Contract = 0x047368fdA7B1eE7b4eC978F6A88Da08A7833158d
+// LaunchPool contract= 0xF4D0B2DFDa536CC977969aE617C179eCcDCb358A
