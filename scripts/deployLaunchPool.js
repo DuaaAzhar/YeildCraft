@@ -46,7 +46,6 @@ main().catch((error) => {
 // LaunchPool contract= 0xf8F31E5E9A8a1631e0E764cdd73aAc88bbfC56Bb
 
 
-
 // For QA on Vanguard
 // Staking duration = 1 Hour
 // Token Decimals = 6
@@ -54,4 +53,4 @@ main().catch((error) => {
 // DLP= 0x1b51F54B4C210e33908B1a9A86488795e9D6d3B8
 // Reward Token= 0x9e300ECf1CCD2742D6828CEE74589069e22FD236
 // Event Contract = 0x047368fdA7B1eE7b4eC978F6A88Da08A7833158d
-// LaunchPool contract= 0xF4D0B2DFDa536CC977969aE617C179eCcDCb358A
+// LaunchPool contract= 0xd16B12089883f8f46C816C22532F93F4376AfC10

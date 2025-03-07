@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.19;
-
 import "@openzeppelin/contracts/access/AccessControl.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "./IEventContract.sol";
@@ -8,7 +7,6 @@ import "./IEventContract.sol";
 /**
  * @dev Interface for a burnable ERC20 token.
  */
-
 interface IERC20Burnable is IERC20 {
     function burn(uint256 amount) external;
 }
@@ -19,17 +17,22 @@ interface IERC20Burnable is IERC20 {
  */
 contract StakingRewards is AccessControl {
     bytes32 public constant ADMIN_ROLE = keccak256("ADMIN_ROLE");
-
+    
+    
     // Immutable state variables for staking and reward tokens
     IERC20Burnable public immutable stakingToken; // Token A
     IERC20Burnable public immutable rewardToken; // Token B
     IEventContract public eventContract; // Event contract for logging actions
-
+    
+    
     // Immutable reward parameters
     uint256 public immutable rewardPool;
+    uint256 private immutable rewardPoolAmount;
     uint256 public immutable stakingDuration;
     uint256 public immutable rewardRate; // Tokens rewarded per second
     uint8 public immutable rewardTokenDecimals;
+    uint8 constant fixedTokenDecimals = 18;
+
 
     // Staking and reward tracking variables
     uint256 public totalStaked;
@@ -40,12 +43,14 @@ contract StakingRewards is AccessControl {
     uint256 public lastAirdropIndex; // Tracks the last processed index in the staker list
     bool public rewardsDistributed; //Tracks when all airdrops have done
     uint256 public totalRewardFunds; // Tracks funded rewards
-
+    
+    
     // List of stakers and mappings for tracking stakes
     address[] private stakerList;
     mapping(address => Staker) private stakers;
     mapping(address => bool) public hasReceivedAirdrop; // Tracks if a user received an airdrop
-
+    
+    
     /**
      * @dev Event emitted when the event contract is updated.
      * @param _prevEventContract The previous event contract address.
@@ -55,7 +60,7 @@ contract StakingRewards is AccessControl {
         address indexed _prevEventContract,
         address indexed _updatedEventContract
     );
-
+    
     /**
      * @dev Struct to store staker details.
      */
@@ -64,7 +69,8 @@ contract StakingRewards is AccessControl {
         uint256 rewardPerTokenPaid;
         uint256 rewards;
     }
-
+    
+    
     /**
      * @dev Modifier to restrict access to admin-only functions.
      */
@@ -96,14 +102,15 @@ contract StakingRewards is AccessControl {
         stakingToken = IERC20Burnable(_stakingToken);
         rewardToken = IERC20Burnable(_rewardToken);
         eventContract = IEventContract(_eventContract);
-        rewardPool = _rewardPool * (10 ** uint256(_rewardTokenDecimals));
+        rewardPool = _rewardPool * (10 ** uint256(fixedTokenDecimals));
+        rewardPoolAmount = _rewardPool;
         stakingDuration = _stakingDuration;
         rewardRate = rewardPool / stakingDuration; // Reward distributed per second
         rewardTokenDecimals = _rewardTokenDecimals;
-
         _setupRole(ADMIN_ROLE, msg.sender); // Grant admin role to contract deployer
         _setupRole(DEFAULT_ADMIN_ROLE, msg.sender);
     }
+
 
     /**
      * @dev Modifier to update reward details before executing a function.
@@ -139,10 +146,10 @@ contract StakingRewards is AccessControl {
         stakingStartTime = _stakingStartTime;
         stakingEndTime = stakingStartTime + stakingDuration;
         lastUpdateTime = stakingStartTime;
-
         eventContract.startStaking(address(this), msg.sender, stakingStartTime);
     }
 
+    
     /**
      * @dev Allows users to stake tokens.
      * @param amount The amount of tokens to stake.
@@ -152,41 +159,31 @@ contract StakingRewards is AccessControl {
             stakingStartTime != 0 && block.timestamp >= stakingStartTime,
             "Staking has not started yet"
         );
-        require(amount >= 1 * (10**18), "Minimum 1 Stake Token required");
         require(block.timestamp < stakingEndTime, "Staking period has ended");
         require(amount > 0, "Cannot stake 0");
-
-        // stakingToken.transferFrom(msg.sender, address(this), amount);
-
+        stakingToken.transferFrom(msg.sender, address(this), amount);
         if (stakers[msg.sender].stakedAmount == 0) {
             stakerList.push(msg.sender); // Add to staker list if first time staking
         }
-
         stakers[msg.sender].stakedAmount += amount;
         totalStaked += amount;
         eventContract.stake(address(this), msg.sender, amount, block.timestamp);
     }
 
-
+    
     /**
      * @dev Admin-only function to fund rewards pool.
      * Ensures total funds do not exceed the allocated reward pool.
      * @param amount The amount of rewards to be funded.
      */
     function fundRewards(uint256 amount) external onlyAdmin {
-        require(amount>0, "Invalid Amount");
+        require(amount > 0, "Invalid Amount");
         require(
-            (totalRewardFunds + amount) <= rewardPool,
+            (totalRewardFunds + amount) <= (rewardPoolAmount * (10 ** uint256(rewardTokenDecimals))),
             "Cannot fund beyond rewardPool"
         );
-
-        rewardToken.transferFrom(
-            msg.sender,
-            address(this),
-            amount
-        );
+        rewardToken.transferFrom(msg.sender, address(this), amount);
         totalRewardFunds += amount;
-
         eventContract.fundRewards(
             address(this),
             msg.sender,
@@ -195,7 +192,7 @@ contract StakingRewards is AccessControl {
         );
     }
 
-
+    
     /**
      * @dev Distributes staking rewards via airdrop after the staking period.
      * Processes rewards for a batch of users per call to prevent gas issues.
@@ -204,22 +201,18 @@ contract StakingRewards is AccessControl {
     function airdropRewards(uint256 batchSize) external onlyAdmin {
         require(batchSize > 0, "Invalid Batchsize");
         require(
-            stakingStartTime!=0 && block.timestamp >= stakingEndTime,
+            stakingStartTime != 0 && block.timestamp >= stakingEndTime,
             "Airdrop can only be executed after staking period"
         );
         require(
             lastAirdropIndex < stakerList.length,
             "All users have received airdrop"
         );
-
         uint256 endIndex = min(lastAirdropIndex + batchSize, stakerList.length); // Process max 50 users per call
-
         for (uint256 i = lastAirdropIndex; i < endIndex; i++) {
             address user = stakerList[i];
-
             if (!hasReceivedAirdrop[user] && stakers[user].stakedAmount > 0) {
-                uint256 reward = earned(user);
-
+                uint256 reward = getAdjustedReward(user);
                 if (reward > 0) {
                     hasReceivedAirdrop[user] = true; // Mark user as rewarded
                     totalRewardFunds -= reward;
@@ -234,14 +227,11 @@ contract StakingRewards is AccessControl {
                 }
             }
         }
-
         lastAirdropIndex = endIndex; // Update the index for the next batch
         if (lastAirdropIndex == stakerList.length) {
             rewardsDistributed = true;
         }
     }
-
-    
 
     /**
      * @dev Withdraws excess rewards after distribution is complete.
@@ -251,12 +241,7 @@ contract StakingRewards is AccessControl {
     function withdrawExcessRewards(address to) external onlyAdmin {
         require(to != address(0), "Invalid recipient address");
         require(totalRewardFunds > 0, "No excess rewards");
-
-        rewardToken.transfer(
-            to,
-            totalRewardFunds
-        );
-
+        rewardToken.transfer(to, totalRewardFunds);
         eventContract.withdrawExcessRewards(
             address(this),
             msg.sender,
@@ -267,7 +252,7 @@ contract StakingRewards is AccessControl {
         totalRewardFunds = 0;
     }
 
-
+    
     /**
      * @dev Burns all staked tokens after the staking period ends.
      * Can only be called by the admin.
@@ -278,11 +263,9 @@ contract StakingRewards is AccessControl {
             block.timestamp >= stakingEndTime,
             "Staking period not yet over"
         );
-
         uint256 amountToBurn = totalStaked;
         totalStaked = 0;
         stakingToken.burn(amountToBurn);
-
         eventContract.burnStakedTokens(
             address(this),
             msg.sender,
@@ -303,7 +286,6 @@ contract StakingRewards is AccessControl {
         emit EventContractUpdated(prevEventContract, address(eventContract));
     }
 
-
     /**
      * @dev Calculates the reward per token.
      * @return The reward per token value.
@@ -317,7 +299,7 @@ contract StakingRewards is AccessControl {
             ((min(block.timestamp, stakingEndTime) - lastUpdateTime) *
                 rewardRate *
                 1e18) /
-            normalizeAmount(totalStaked);
+            totalStaked;
     }
 
     /**
@@ -330,24 +312,17 @@ contract StakingRewards is AccessControl {
             return 0; // If reward is already claimed, return 0
         }
         return
-            ((normalizeAmount(stakers[account].stakedAmount) *
+            ((stakers[account].stakedAmount *
                 (rewardPerToken() - stakers[account].rewardPerTokenPaid)) /
                 1e18) + stakers[account].rewards;
     }
 
-    /**
-     * @dev Normalizes the staked amount according to reward token decimals.
-     * @param amount The amount to normalize.
-     * @return The normalized amount.
-     */
-    function normalizeAmount(uint256 amount) internal view returns (uint256) {
+    function getAdjustedReward(address account) public view returns (uint256) {
         if (rewardTokenDecimals < 18) {
-            return amount / (10 ** (18 - rewardTokenDecimals));
-        } else {
-            return amount;
+            return earned(account) / (10 ** (18 - rewardTokenDecimals));
         }
+        return earned(account);
     }
-
 
     /**
      * @dev Returns the minimum of two given numbers.
@@ -371,11 +346,11 @@ contract StakingRewards is AccessControl {
      * @dev Returns the list of total number of stakers.
      * @return The array of stakers addresses
      */
-    function getStakerList() external view returns(address[] memory) {
-           return stakerList;
+    function getStakerList() external view returns (address[] memory) {
+        return stakerList;
     }
 
-     /**
+    /**
      * @dev Returns the reward details of a user, including reward amount, timestamps, and staking percentage.
      * @param account The address of the user.
      * @return userStake The total staked amount of user.
@@ -399,9 +374,8 @@ contract StakingRewards is AccessControl {
             uint256 stakingPercentage
         )
     {
-
-        userStake = totalStaked > 0? stakers[account].stakedAmount: 0;
-        reward = earned(account);
+        userStake = totalStaked > 0 ? stakers[account].stakedAmount : 0;
+        reward = getAdjustedReward(account);
         timestamp = block.timestamp;
         timeDifference = block.timestamp > stakingEndTime
             ? stakingEndTime - lastUpdateTime
