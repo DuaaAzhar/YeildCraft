@@ -4,7 +4,7 @@ const hre = require("hardhat");
 async function main() {
 
   const RewardToken = await hre.ethers.getContractFactory("RewardToken");
-  const rewardToken = await RewardToken.deploy("RewardToken", "RT", 6)
+  const rewardToken = await RewardToken.deploy("RewardToken", "RT", 18)
 
   // await nft.deployed();
 

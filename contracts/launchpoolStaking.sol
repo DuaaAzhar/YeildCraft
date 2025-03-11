@@ -208,6 +208,8 @@ contract StakingRewards is AccessControl {
             lastAirdropIndex < stakerList.length,
             "All users have received airdrop"
         );
+        require( rewardToken.balanceOf(address(this)) == (rewardPoolAmount * (10 ** uint256(rewardTokenDecimals))),"No Enough Reward funds");
+
         uint256 endIndex = min(lastAirdropIndex + batchSize, stakerList.length); // Process max 50 users per call
         for (uint256 i = lastAirdropIndex; i < endIndex; i++) {
             address user = stakerList[i];
@@ -258,6 +260,7 @@ contract StakingRewards is AccessControl {
      * Can only be called by the admin.
      */
     function burnStakedTokens() external onlyAdmin {
+        require(totalStaked >0, "No Stake Found");
         require(rewardsDistributed, "Rewards not Airdropped yet");
         require(
             block.timestamp >= stakingEndTime,
@@ -307,7 +310,7 @@ contract StakingRewards is AccessControl {
      * @param account The address of the staker.
      * @return The earned rewards.
      */
-    function earned(address account) public view returns (uint256) {
+    function earned(address account) internal view returns (uint256) {
         if (hasReceivedAirdrop[account]) {
             return 0; // If reward is already claimed, return 0
         }

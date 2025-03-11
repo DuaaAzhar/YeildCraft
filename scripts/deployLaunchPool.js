@@ -5,11 +5,11 @@ async function main() {
 
   const LaunchPool = await hre.ethers.getContractFactory("StakingRewards");
   const launchPool = await LaunchPool.deploy("0x1b51F54B4C210e33908B1a9A86488795e9D6d3B8",
-    "0x9e300ECf1CCD2742D6828CEE74589069e22FD236",
+    "0xf88e79B51b921eFCDDE6E0A34791f0b880f1E278",
     "0x047368fdA7B1eE7b4eC978F6A88Da08A7833158d",
-    6,
+    18,
     3600,
-    1000000
+    100
   )
 
 
@@ -48,9 +48,9 @@ main().catch((error) => {
 
 // For QA on Vanguard
 // Staking duration = 1 Hour
-// Token Decimals = 6
+// Token Decimals = 18
 
 // DLP= 0x1b51F54B4C210e33908B1a9A86488795e9D6d3B8
-// Reward Token= 0x9e300ECf1CCD2742D6828CEE74589069e22FD236
+// Reward Token= 0xf88e79B51b921eFCDDE6E0A34791f0b880f1E278
 // Event Contract = 0x047368fdA7B1eE7b4eC978F6A88Da08A7833158d
-// LaunchPool contract= 0xd16B12089883f8f46C816C22532F93F4376AfC10
+// LaunchPool contract= 0xf6B749B6336A07DFBffa335EAC8113B362F7FCA3
