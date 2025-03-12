@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.19;
 import "@openzeppelin/contracts/access/AccessControl.sol";
+import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "./IEventContract.sol";
 
@@ -15,7 +16,7 @@ interface IERC20Burnable is IERC20 {
  * @title StakingRewards
  * @dev A contract for staking and distributing rewards over a fixed duration.
  */
-contract StakingRewards is AccessControl {
+contract StakingRewards is AccessControl, ReentrancyGuard {
     bytes32 public constant ADMIN_ROLE = keccak256("ADMIN_ROLE");
     
     
@@ -154,19 +155,21 @@ contract StakingRewards is AccessControl {
      * @dev Allows users to stake tokens.
      * @param amount The amount of tokens to stake.
      */
-    function stake(uint256 amount) external updateReward(msg.sender) {
+    function stake(uint256 amount) external nonReentrant updateReward(msg.sender) {
         require(
             stakingStartTime != 0 && block.timestamp >= stakingStartTime,
             "Staking has not started yet"
         );
         require(block.timestamp < stakingEndTime, "Staking period has ended");
         require(amount > 0, "Cannot stake 0");
-        stakingToken.transferFrom(msg.sender, address(this), amount);
+        
         if (stakers[msg.sender].stakedAmount == 0) {
             stakerList.push(msg.sender); // Add to staker list if first time staking
         }
         stakers[msg.sender].stakedAmount += amount;
         totalStaked += amount;
+
+        stakingToken.transferFrom(msg.sender, address(this), amount);
         eventContract.stake(address(this), msg.sender, amount, block.timestamp);
     }
 
@@ -205,10 +208,14 @@ contract StakingRewards is AccessControl {
             "Airdrop can only be executed after staking period"
         );
         require(
+            stakerList.length > 0,
+            "No stakers available for airdrop"
+            );
+        require(
             lastAirdropIndex < stakerList.length,
             "All users have received airdrop"
         );
-        require( rewardToken.balanceOf(address(this)) == (rewardPoolAmount * (10 ** uint256(rewardTokenDecimals))),"No Enough Reward funds");
+        require( rewardToken.balanceOf(address(this)) == (rewardPoolAmount * (10 ** uint256(rewardTokenDecimals))),"Insufficient Reward funds");
 
         uint256 endIndex = min(lastAirdropIndex + batchSize, stakerList.length); // Process max 50 users per call
         for (uint256 i = lastAirdropIndex; i < endIndex; i++) {
