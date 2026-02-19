@@ -4,14 +4,13 @@ import "@openzeppelin/contracts/access/AccessControl.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "./IEventContract.sol";
-
+import "hardhat/console.sol";
 /**
  * @dev Interface for a burnable ERC20 token.
  */
 interface IERC20Burnable is IERC20 {
     function burn(uint256 amount) external;
 }
-
 /**
  * @title StakingRewards
  * @dev A contract for staking and distributing rewards over a fixed duration.
@@ -33,8 +32,6 @@ contract StakingRewards is AccessControl, ReentrancyGuard {
     uint256 public immutable rewardRate; // Tokens rewarded per second
     uint8 public immutable rewardTokenDecimals;
     uint8 constant fixedTokenDecimals = 18;
-
-
     // Staking and reward tracking variables
     uint256 public totalStaked;
     uint256 public lastUpdateTime;
@@ -82,7 +79,6 @@ contract StakingRewards is AccessControl, ReentrancyGuard {
         );
         _;
     }
-
     /**
      * @dev Constructor to initialize staking and reward parameters.
      * @param _stakingToken Address of the staking token.
@@ -111,8 +107,6 @@ contract StakingRewards is AccessControl, ReentrancyGuard {
         _setupRole(ADMIN_ROLE, msg.sender); // Grant admin role to contract deployer
         _setupRole(DEFAULT_ADMIN_ROLE, msg.sender);
     }
-
-
     /**
      * @dev Modifier to update reward details before executing a function.
      */
@@ -121,14 +115,15 @@ contract StakingRewards is AccessControl, ReentrancyGuard {
             lastUpdateTime = stakingEndTime;
         }
         rewardPerTokenStored = rewardPerToken();
+        console.log("rewardPerTokenStored: ",rewardPerTokenStored);
         lastUpdateTime = block.timestamp;
         if (account != address(0)) {
             stakers[account].rewards = earned(account);
+            console.log("staker rewards: ",stakers[account].rewards);
             stakers[account].rewardPerTokenPaid = rewardPerTokenStored;
         }
         _;
     }
-
     /**
      * @dev Starts the staking process by setting the staking start time.
      * @param _stakingStartTime The timestamp for when staking begins.
@@ -149,7 +144,6 @@ contract StakingRewards is AccessControl, ReentrancyGuard {
         lastUpdateTime = stakingStartTime;
         eventContract.startStaking(address(this), msg.sender, stakingStartTime);
     }
-
     
     /**
      * @dev Allows users to stake tokens.
@@ -168,11 +162,9 @@ contract StakingRewards is AccessControl, ReentrancyGuard {
         }
         stakers[msg.sender].stakedAmount += amount;
         totalStaked += amount;
-
-        stakingToken.transferFrom(msg.sender, address(this), amount);
+        // stakingToken.transferFrom(msg.sender, address(this), amount);
         eventContract.stake(address(this), msg.sender, amount, block.timestamp);
     }
-
     
     /**
      * @dev Admin-only function to fund rewards pool.
@@ -194,7 +186,6 @@ contract StakingRewards is AccessControl, ReentrancyGuard {
             amount
         );
     }
-
     
     /**
      * @dev Distributes staking rewards via airdrop after the staking period.
@@ -202,27 +193,27 @@ contract StakingRewards is AccessControl, ReentrancyGuard {
      * @param batchSize The number of users to process in one transaction.
      */
     function airdropRewards(uint256 batchSize) external onlyAdmin {
-        require(batchSize > 0, "Invalid Batchsize");
-        require(
-            stakingStartTime != 0 && block.timestamp >= stakingEndTime,
-            "Airdrop can only be executed after staking period"
-        );
-        require(
-            stakerList.length > 0,
-            "No stakers available for airdrop"
-            );
-        require(
-            lastAirdropIndex < stakerList.length,
-            "All users have received airdrop"
-        );
-        require( rewardToken.balanceOf(address(this)) == (rewardPoolAmount * (10 ** uint256(rewardTokenDecimals))),"Insufficient Reward funds");
-
+        // require(batchSize > 0, "Invalid Batchsize");
+        // require(
+        //     stakingStartTime != 0 && block.timestamp >= stakingEndTime,
+        //     "Airdrop can only be executed after staking period"
+        // );
+        // require(
+        //     stakerList.length > 0,
+        //     "No stakers available for airdrop"
+        //     );
+        // require(
+        //     lastAirdropIndex < stakerList.length,
+        //     "All users have received airdrop"
+        // );
+        require(totalRewardFunds >0, "No Funds Available");
         uint256 endIndex = min(lastAirdropIndex + batchSize, stakerList.length); // Process max 50 users per call
         for (uint256 i = lastAirdropIndex; i < endIndex; i++) {
             address user = stakerList[i];
             if (!hasReceivedAirdrop[user] && stakers[user].stakedAmount > 0) {
                 uint256 reward = getAdjustedReward(user);
                 if (reward > 0) {
+                    require(rewardToken.balanceOf(address(this)) >= reward, "Insufficient Reward funds");
                     hasReceivedAirdrop[user] = true; // Mark user as rewarded
                     totalRewardFunds -= reward;
                     rewardToken.transfer(user, reward);
@@ -241,7 +232,6 @@ contract StakingRewards is AccessControl, ReentrancyGuard {
             rewardsDistributed = true;
         }
     }
-
     /**
      * @dev Withdraws excess rewards after distribution is complete.
      * Only callable by the admin
@@ -260,7 +250,6 @@ contract StakingRewards is AccessControl, ReentrancyGuard {
         );
         totalRewardFunds = 0;
     }
-
     
     /**
      * @dev Burns all staked tokens after the staking period ends.
@@ -283,7 +272,6 @@ contract StakingRewards is AccessControl, ReentrancyGuard {
             amountToBurn
         );
     }
-
     /**
      * @dev Updates the address of the event contract.
      * Only callable by the admin.
@@ -295,7 +283,6 @@ contract StakingRewards is AccessControl, ReentrancyGuard {
         eventContract = IEventContract(_eventContract);
         emit EventContractUpdated(prevEventContract, address(eventContract));
     }
-
     /**
      * @dev Calculates the reward per token.
      * @return The reward per token value.
@@ -304,6 +291,10 @@ contract StakingRewards is AccessControl, ReentrancyGuard {
         if (totalStaked == 0) {
             return rewardPerTokenStored;
         }
+        console.log("reward per token upper value: ", 
+            ((min(block.timestamp, stakingEndTime) - lastUpdateTime) *
+                rewardRate *
+                1e18));
         return
             rewardPerTokenStored +
             ((min(block.timestamp, stakingEndTime) - lastUpdateTime) *
@@ -311,7 +302,6 @@ contract StakingRewards is AccessControl, ReentrancyGuard {
                 1e18) /
             totalStaked;
     }
-
     /**
      * @dev Calculates the earned rewards for an account.
      * @param account The address of the staker.
@@ -321,19 +311,19 @@ contract StakingRewards is AccessControl, ReentrancyGuard {
         if (hasReceivedAirdrop[account]) {
             return 0; // If reward is already claimed, return 0
         }
+        console.log("rewardPerToken in earned: ",rewardPerToken());
+        console.log("rewardPerTokenPaid in earned: ",stakers[account].rewardPerTokenPaid);
         return
             ((stakers[account].stakedAmount *
                 (rewardPerToken() - stakers[account].rewardPerTokenPaid)) /
                 1e18) + stakers[account].rewards;
     }
-
     function getAdjustedReward(address account) public view returns (uint256) {
         if (rewardTokenDecimals < 18) {
             return earned(account) / (10 ** (18 - rewardTokenDecimals));
         }
         return earned(account);
     }
-
     /**
      * @dev Returns the minimum of two given numbers.
      * @param a First number.
@@ -343,7 +333,6 @@ contract StakingRewards is AccessControl, ReentrancyGuard {
     function min(uint256 a, uint256 b) internal pure returns (uint256) {
         return a < b ? a : b;
     }
-
     /**
      * @dev Returns the total number of stakers.
      * @return The total count of unique stakers.
@@ -351,7 +340,6 @@ contract StakingRewards is AccessControl, ReentrancyGuard {
     function getStakerCount() external view returns (uint256) {
         return stakerList.length;
     }
-
     /**
      * @dev Returns the list of total number of stakers.
      * @return The array of stakers addresses
@@ -359,7 +347,6 @@ contract StakingRewards is AccessControl, ReentrancyGuard {
     function getStakerList() external view returns (address[] memory) {
         return stakerList;
     }
-
     /**
      * @dev Returns the reward details of a user, including reward amount, timestamps, and staking percentage.
      * @param account The address of the user.
@@ -396,3 +383,4 @@ contract StakingRewards is AccessControl, ReentrancyGuard {
             : 0;
     }
 }
+
